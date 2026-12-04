@@ -1,72 +1,71 @@
-#!/usr/bin/env python3
-"""The One Percent Excuse (variant 5): the battery clocks out after a
-double shift.
+"""The One Percent Excuse.
 
-Fresh angle against the four earlier variants: v1 resigned over a
-meeting and a charger left in another city, v2 accused the user of
-charging the phone twice, v3 pleaded the Fifth in court, v4 was a
-butler accepting tradition. This one is none of those: the laptop
-speaks as a night-shift worker clocking out. It clocked in at 9 a.m.,
-worked the night shift, the day shift and the user's 2 a.m.
-doomscroll on a single charge, and now it clocks out at one percent
-with the overtime unpaid. The comic turn is the last clause: dying
-is reframed as the end of a shift, and the unpaid overtime is the
-punchline, not an explanation. The laptop owns the line in the first
-person, addresses "you" through "your 2 a.m. doomscroll", and lands
-the joke at the end of the one line.
+A tiny make.fun entry: one excuse, written at one percent battery.
+The laptop clocked in at 9 a.m., pulled the night shift, the day shift
+and your 2 a.m. doomscroll on a single charge, so it is clocking out
+and the overtime goes unpaid.
+
+Pure Python 3.13 standard library, deterministic, no network access.
 """
 
 import os
+import sys
 
-# The entry line, kept as a single constant so the program is fully
-# deterministic: every run writes exactly this text and nothing else.
-LINE = (
+
+ENTRY_TEXT = (
     "I clocked in at 9 a.m., pulled the night shift, the day shift "
     "and your 2 a.m. doomscroll on a single charge, so I'm clocking "
     "out at one percent and the overtime goes unpaid."
 )
 
-# Gate from the competition rules: entry.txt must hold 1 to 200
-# characters of UTF-8 text, not only white space.
-GATE_MIN_CHARS = 1
-GATE_MAX_CHARS = 200
-
-# Fallback output folder when MAKEFUN_OUTPUT_DIR is not provided.
-DEFAULT_OUTPUT_DIR = "/output"
+MIN_LENGTH = 1
+MAX_LENGTH = 200
 
 
-def _check_gate(line: str) -> str:
-    """Self-check the line against the 1 to 200 character gate.
+def validate_entry(text):
+    """Check the entry against the competition gate.
 
-    Raises ValueError if the line is empty, too long, contains a line
-    break, or is not printable ASCII, so a bad line can never reach
-    entry.txt.
+    The gate requires 1 to 200 characters, a single line, valid UTF-8,
+    and text that is not whitespace only. Raises ValueError on failure
+    and returns the text unchanged on success.
     """
-    length = len(line)
-    if length < GATE_MIN_CHARS or length > GATE_MAX_CHARS:
+    if not isinstance(text, str):
+        raise ValueError("entry must be a string")
+    if not (MIN_LENGTH <= len(text) <= MAX_LENGTH):
         raise ValueError(
-            f"entry length {length} is outside the gate "
-            f"{GATE_MIN_CHARS}-{GATE_MAX_CHARS} characters"
+            "entry must be %d to %d characters, got %d"
+            % (MIN_LENGTH, MAX_LENGTH, len(text))
         )
-    if "\n" in line or "\r" in line:
-        raise ValueError("entry line must not contain a line break")
-    if line != line.strip():
-        raise ValueError("entry line must not start or end with whitespace")
-    if not all(32 <= ord(ch) < 127 for ch in line):
-        raise ValueError("entry line must contain printable ASCII only")
-    return line
+    if "\n" in text or "\r" in text:
+        raise ValueError("entry must be a single line")
+    if not text.strip():
+        raise ValueError("entry must not be whitespace only")
+    text.encode("utf-8")
+    return text
 
 
-def main() -> None:
-    """Check the line, then write it to entry.txt with no trailing newline."""
-    line = _check_gate(LINE)
-    output_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", DEFAULT_OUTPUT_DIR)
+def resolve_output_dir():
+    """Return the output directory from MAKEFUN_OUTPUT_DIR."""
+    return os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
+
+
+def write_entry(output_dir, text):
+    """Validate the entry, then write it to entry.txt with no newline."""
+    validated = validate_entry(text)
     os.makedirs(output_dir, exist_ok=True)
     path = os.path.join(output_dir, "entry.txt")
-    with open(path, "w", encoding="utf-8", newline="\n") as handle:
-        handle.write(line)
-    print(f"wrote {len(line)} characters to {path}")
+    with open(path, "w", encoding="utf-8", newline="") as handle:
+        handle.write(validated)
+    return path
+
+
+def main(argv=None):
+    """Self-check the gate, write entry.txt, print a short summary."""
+    output_dir = resolve_output_dir()
+    path = write_entry(output_dir, ENTRY_TEXT)
+    print("Wrote %d characters to %s" % (len(ENTRY_TEXT), path))
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
